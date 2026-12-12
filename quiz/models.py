@@ -159,7 +159,9 @@ class QuestionRound(models.Model):
 
 
 class Question(models.Model):
-    game = models.ForeignKey(Game, on_delete=models.CASCADE, related_name="questions")
+    game = models.ForeignKey(
+        Game, on_delete=models.CASCADE, related_name="questions", null=True, blank=True
+    )
     category = models.ForeignKey(
         Category,
         on_delete=models.CASCADE,
@@ -188,8 +190,8 @@ class Question(models.Model):
     question_video = S3VideoField(blank=True, null=True)
     answer_video = S3VideoField(blank=True, null=True)
 
-    question_number = (
-        models.IntegerField()
+    question_number = models.IntegerField(
+        null=True, blank=True, help_text="Leave empty for questions in the bank."
     )  # Sequential question number for the entire game
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -208,9 +210,33 @@ class Question(models.Model):
     class Meta:
         unique_together = ["game", "question_number"]
         ordering = ["game", "question_number"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        game__isnull=True,
+                        question_number__isnull=True,
+                        game_round__isnull=True,
+                    )
+                    | models.Q(
+                        game__isnull=False,
+                        question_number__isnull=False,
+                        question_number__gt=0,
+                    )
+                ),
+                name="question_valid_assignment",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        from .question_bank import validate_lineup_change
+
+        validate_lineup_change(self)
 
     def __str__(self) -> str:
-        return f"Q{self.question_number}: {self.text}"
+        label = f"Q{self.question_number}" if self.game_id else "Bank"
+        return f"{label}: {self.text}"
 
 
 class Answer(models.Model):

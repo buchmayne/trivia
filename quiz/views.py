@@ -21,7 +21,9 @@ def get_first_question(request: HttpRequest, round_id: int) -> JsonResponse:
     try:
         game_id = request.GET.get("game_id")
         first_question = (
-            Question.objects.filter(game_id=game_id, game_round_id=round_id)
+            Question.objects.filter(
+                game_id=game_id, game__isnull=False, game_round_id=round_id
+            )
             .order_by("question_number")
             .first()
         )
@@ -71,6 +73,8 @@ def get_first_question_info(
 
 def get_next_question(question: Question) -> Optional[Question]:
     """Get the next question across all rounds in the game"""
+    if question.game_id is None:
+        return None
     return (
         Question.objects.filter(
             game=question.game,
@@ -88,8 +92,15 @@ def question_view(
     category_id: int,
     question_id: int,
 ) -> HttpResponse:
-    game = Game.objects.get(id=game_id)
-    question = Question.objects.get(id=question_id)
+    game = get_object_or_404(Game, pk=game_id)
+    question = get_object_or_404(
+        Question,
+        pk=question_id,
+        game=game,
+        game_round_id=round_id,
+        category_id=category_id,
+        game_round__isnull=False,
+    )
     rounds = (
         QuestionRound.objects.filter(questions__game=game)
         .distinct()
@@ -130,7 +141,14 @@ def answer_view(
     question_id: int,
 ) -> HttpResponse:
     game = get_object_or_404(Game, pk=game_id)
-    question = get_object_or_404(Question, pk=question_id)
+    question = get_object_or_404(
+        Question,
+        pk=question_id,
+        game=game,
+        game_round_id=round_id,
+        category_id=category_id,
+        game_round__isnull=False,
+    )
 
     rounds = (
         QuestionRound.objects.filter(questions__game=game)
@@ -364,19 +382,9 @@ def analytics_view(request):
 def get_next_question_number(request, game_id):
     """API view to get the next available question number"""
     try:
-        # Get all existing question numbers for this game
-        existing_numbers = set(
-            Question.objects.filter(game_id=game_id).values_list(
-                "question_number", flat=True
-            )
-        )
+        from .question_bank import next_question_number
 
-        # Find the first available number
-        next_number = 1
-        while next_number in existing_numbers:
-            next_number += 1
-
-        return JsonResponse({"next_number": next_number})
+        return JsonResponse({"next_number": next_question_number(game_id)})
     except Exception:
         logger.exception("Failed to determine next question number")
         return JsonResponse(

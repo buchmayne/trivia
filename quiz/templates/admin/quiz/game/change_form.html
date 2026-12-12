@@ -1,0 +1,37 @@
+{% extends "admin/change_form.html" %}
+{% load static %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/question_bank_admin.css' %}">{% endblock %}
+
+{% block after_related_objects %}
+{{ block.super }}
+{% if original %}
+<fieldset class="module">
+  <h2>Question lineup ({{ lineup_count }} questions)</h2>
+  {% if lineup_locked %}
+    <p>This lineup is locked because the game has been played or has a session.</p>
+  {% elif can_assemble %}
+    <p><a class="addlink" href="{% url 'admin:quiz_game_question_bank' original.pk %}">Add from question bank</a> — next available slot: {{ next_slot }}</p>
+  {% endif %}
+  {% if empty_slots %}<p>Empty slots: {{ empty_slots|join:", " }}</p>{% endif %}
+  <div class="results question-bank-table">
+    <table>
+      <thead><tr><th>Number</th><th>Question</th><th>Category</th><th>Round</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for question in lineup_questions %}
+        <tr>
+          <td>{{ question.question_number }}</td>
+          <td><a href="{% url 'admin:quiz_question_change' question.pk %}">{{ question.text|truncatechars:180 }}</a></td>
+          <td>{{ question.category|default:"—" }}</td>
+          <td>{{ question.game_round|default:"—" }}</td>
+          <td>{% if can_assemble and not lineup_locked %}<a href="{% url 'admin:quiz_question_return_to_bank' question.pk %}">Return to bank</a>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5">No questions yet. Add your first question from the bank.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</fieldset>
+{% endif %}
+{% endblock %}

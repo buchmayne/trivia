@@ -1,0 +1,7 @@
+{% extends "admin/change_list.html" %}
+
+{% block object-tools-items %}
+<li><a href="{% url 'admin:quiz_question_changelist' %}?assignment=bank">Question bank</a></li>
+<li><a href="{% url 'admin:quiz_question_changelist' %}">All questions</a></li>
+{{ block.super }}
+{% endblock %}

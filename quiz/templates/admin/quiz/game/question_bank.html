@@ -1,0 +1,57 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/question_bank_admin.css' %}">{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> &rsaquo; <a href="{% url 'admin:quiz_game_change' game.pk %}">{{ game }}</a> &rsaquo; Question bank</div>
+{% endblock %}
+
+{% block content %}
+<p><a href="{% url 'admin:quiz_game_change' game.pk %}">Back to game lineup</a></p>
+{% if lineup_locked %}
+<p class="errornote">This lineup is locked because the game has been played or has a session.</p>
+{% else %}
+<p>Choose one unused question to add to {{ game }}. You will confirm its number on the next page.</p>
+{% endif %}
+<form method="get">
+  <p>
+    <label for="bank-search">Search questions:</label>
+    <input id="bank-search" name="q" value="{{ query }}" type="search">
+    <label for="bank-category">Category:</label>
+    <select id="bank-category" name="category">
+      <option value="">All categories</option>
+      {% for category in categories %}<option value="{{ category.pk }}"{% if selected_category == category.pk|stringformat:"s" %} selected{% endif %}>{{ category }}</option>{% endfor %}
+    </select>
+    <label for="bank-type">Question type:</label>
+    <select id="bank-type" name="question_type">
+      <option value="">All types</option>
+      {% for type in question_types %}<option value="{{ type.pk }}"{% if selected_type == type.pk|stringformat:"s" %} selected{% endif %}>{{ type }}</option>{% endfor %}
+    </select>
+    <input type="submit" value="Filter">
+  </p>
+</form>
+<div class="module">
+  <div class="results question-bank-table">
+    <table>
+      <thead><tr><th>Question</th><th>Category</th><th>Type</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for question in page_obj %}
+        <tr>
+          <td>{{ question.text|truncatechars:220 }}</td>
+          <td>{{ question.category|default:"—" }}</td>
+          <td>{{ question.question_type }}</td>
+          <td>{% if not lineup_locked %}<a href="{% url 'admin:quiz_game_add_question' game.pk question.pk %}">Choose question</a>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4">No bank questions match these filters.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<p>{{ page_obj.paginator.count }} available question{{ page_obj.paginator.count|pluralize }}.</p>
+{% if page_obj.has_previous %}<a href="?{{ page_query }}&amp;page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+<span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+{% if page_obj.has_next %}<a href="?{{ page_query }}&amp;page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+{% endblock %}

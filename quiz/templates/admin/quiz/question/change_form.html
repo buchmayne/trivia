@@ -1,0 +1,12 @@
+{% extends "admin/change_form.html" %}
+
+{% block object-tools-items %}
+{% if can_return_to_bank %}<li><a href="{% url 'admin:quiz_question_return_to_bank' original.pk %}">Return to question bank</a></li>{% endif %}
+{{ block.super }}
+{% endblock %}
+
+{% block form_top %}
+{{ block.super }}
+{{ round_ids|json_script:"question-round-ids" }}
+{% if lineup_locked %}<p>This game's lineup is locked because it has been played or has a session. Content can still be edited, but its game, number, and round cannot change.</p>{% elif not original.game_id %}<p>Leave game blank to keep this question in the bank. Its number and round will stay empty until it is added to a game.</p>{% endif %}
+{% endblock %}

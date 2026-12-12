@@ -685,7 +685,7 @@ def admin_score_answer(request: HttpRequest, code: str) -> JsonResponse:
         answer = get_object_or_404(TeamAnswer, id=answer_id)
     elif team_id and question_id:
         team = get_object_or_404(SessionTeam, id=team_id, session=session)
-        question = get_object_or_404(Question, id=question_id)
+        question = get_object_or_404(Question, id=question_id, game=session.game)
         session_round = session.session_rounds.get(round=question.game_round)
 
         if answer_part_id:

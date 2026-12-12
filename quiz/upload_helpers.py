@@ -2,7 +2,8 @@ def get_upload_path(instance, filename):
     """
     Generate a dynamic upload path to S3 based on game number and category.
     Format: game-N/Category_Name/filename.png (for published games)
-            drafts/Category_Name/filename.png (for draft games)
+            drafts/Category_Name/filename.png (for legacy draft games)
+            question-bank/Category_Name/filename.png (for unassigned questions)
     """
     # For Answer model, we need to get the game through the question
     if hasattr(instance, "question"):
@@ -19,7 +20,7 @@ def get_upload_path(instance, filename):
     elif game and game.is_draft:
         prefix = "drafts"
     else:
-        prefix = "unknown"
+        prefix = "question-bank" if game is None else "unknown"
 
     # Extract the category name (sanitize for filesystem)
     if category:

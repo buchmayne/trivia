@@ -64,9 +64,9 @@ class QuestionViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         """Return questions from games visible to the current user."""
         user = self.request.user
-        # Game admins can see all questions
+        # The bank is an admin authoring surface, not part of the gameplay API.
         if hasattr(user, "profile") and user.profile.is_game_admin:
-            return Question.objects.all()
+            return Question.objects.filter(game__isnull=False)
         # Regular users see questions from public games or their own games
         return Question.objects.filter(game__is_public=True) | Question.objects.filter(
             game__owner=user

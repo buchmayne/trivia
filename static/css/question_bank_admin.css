@@ -1,0 +1,12 @@
+.question-bank-table {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.question-bank-table table {
+    width: 100%;
+}
+
+.question-bank-table td {
+    overflow-wrap: anywhere;
+}

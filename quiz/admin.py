@@ -1,5 +1,11 @@
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
+from django.http import HttpResponseRedirect
+from django.shortcuts import get_object_or_404
+from django.template.response import TemplateResponse
+from django.urls import path, reverse
 from django.contrib.admin import SimpleListFilter
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User
@@ -18,6 +24,15 @@ from .models import (
     UserProfile,
 )
 from .widgets import S3ImageUploadWidget, S3VideoUploadWidget
+from .question_bank import (
+    add_from_bank,
+    assignment,
+    lineup_is_locked,
+    next_question_number,
+    return_to_bank,
+    round_for_number,
+    save_question,
+)
 
 # ============================================================================
 # USER PROFILE ADMIN
@@ -108,6 +123,7 @@ class QuestionAdminForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.original_assignment = assignment(self.instance)
         # Order categories alphabetically by name
         if "category" in self.fields:
             self.fields["category"].queryset = Category.objects.all().order_by("name")
@@ -127,69 +143,32 @@ class QuestionAdminForm(forms.ModelForm):
                 "Please select an existing category or provide a new category name."
             )
 
-        # Only apply for new questions and when game is selected
-        if not self.instance.pk and "game" in cleaned_data and cleaned_data["game"]:
-            # If question_number is not set by the user
-            if not cleaned_data.get("question_number"):
-                game = cleaned_data["game"]
-
-                # Get all existing question numbers for this game
-                existing_numbers = set(
-                    Question.objects.filter(game=game).values_list(
-                        "question_number", flat=True
-                    )
-                )
-
-                # Find the first available number
-                next_number = 1
-                while next_number in existing_numbers:
-                    next_number += 1
-
-                # Set the next available number
-                cleaned_data["question_number"] = next_number
-
-                # Update the form field to show the value
-                self.data = self.data.copy()  # Make mutable
-                self.data["question_number"] = next_number
-
+        game = cleaned_data.get("game")
+        if game is None and "game" not in self.errors:
+            cleaned_data["question_number"] = None
+            cleaned_data["game_round"] = None
+        elif game is not None and "question_number" not in self.errors:
+            number = cleaned_data.get("question_number")
+            if number is None:
+                number = next_question_number(game.pk)
+                cleaned_data["question_number"] = number
+            if number > 0 and (
+                self.original_assignment[:2] != (game.pk, number)
+                or not cleaned_data.get("game_round")
+            ):
+                cleaned_data["game_round"] = round_for_number(number)
         return cleaned_data
 
     def save(self, commit=True):
         instance = super().save(commit=False)
-
-        # Handle creating a new category if a name is provided
         new_category_name = self.cleaned_data.get("new_category_name")
         if new_category_name:
-            category, created = Category.objects.get_or_create(name=new_category_name)
-            instance.category = category
-
-        # Add the game's reference to the category
-        if instance.category and instance.game:
-            instance.category.games.add(instance.game)
-
-        # Always save the instance to handle file fields properly
-        instance.save()
-
-        # Manual URL update after the instance is saved
-        if instance.question_image:
-            instance.question_image_url = instance.question_image.name
-            # We need to save again for the URL update
-            instance.save(update_fields=["question_image_url"])
-
-        if instance.answer_image:
-            instance.answer_image_url = instance.answer_image.name
-            # Save again for this field if it wasn't already saved above
-            instance.save(update_fields=["answer_image_url"])
-
-        # Add video URL updates
-        if instance.question_video:
-            instance.question_video_url = instance.question_video.name
-            instance.save(update_fields=["question_video_url"])
-
-        if instance.answer_video:
-            instance.answer_video_url = instance.answer_video.name
-            instance.save(update_fields=["answer_video_url"])
-
+            instance.category, _ = Category.objects.get_or_create(
+                name=new_category_name
+            )
+        if commit:
+            save_question(instance, expected_assignment=self.original_assignment)
+            self.save_m2m()
         return instance
 
     class Media:
@@ -285,6 +264,21 @@ class AnswerInline(admin.TabularInline):
         return formset
 
 
+class BankAssignmentFilter(SimpleListFilter):
+    title = "assignment"
+    parameter_name = "assignment"
+
+    def lookups(self, request, model_admin):
+        return [("bank", "In question bank"), ("assigned", "Assigned to a game")]
+
+    def queryset(self, request, queryset):
+        if self.value() == "bank":
+            return queryset.filter(game__isnull=True)
+        if self.value() == "assigned":
+            return queryset.filter(game__isnull=False)
+        return queryset
+
+
 # Admin customization for Question
 class QuestionAdmin(admin.ModelAdmin):
     form = QuestionAdminForm
@@ -298,13 +292,144 @@ class QuestionAdmin(admin.ModelAdmin):
         "total_points",
         "answer_bank",
     )
-    list_filter = ("game", AlphabeticalCategoryFilter, "question_type")
+    list_filter = (
+        BankAssignmentFilter,
+        "game",
+        AlphabeticalCategoryFilter,
+        "question_type",
+    )
     search_fields = ["text"]
 
     inlines = [AnswerInline]  # Inline answers in the question form
 
     # Order by game_order (descending, most recent first), then question_number (descending)
     ordering = ["-game__game_order", "-question_number"]
+    list_select_related = ("game", "category", "question_type", "game_round")
+    change_list_template = "admin/quiz/question/change_list.html"
+    change_form_template = "admin/quiz/question/change_form.html"
+    actions = None  # Deletion must use the protected per-question permission check.
+
+    def get_urls(self):
+        return [
+            path(
+                "<int:question_id>/return-to-bank/",
+                self.admin_site.admin_view(self.return_to_bank_view),
+                name="quiz_question_return_to_bank",
+            ),
+        ] + super().get_urls()
+
+    def save_model(self, request, obj, form, change):
+        if assignment(obj) != form.original_assignment:
+            game_ids = {obj.game_id, form.original_assignment[0]} - {None}
+            game_admin = self.admin_site._registry[Game]
+            for game in Game.objects.filter(pk__in=game_ids):
+                if not game_admin.has_change_permission(request, game):
+                    raise PermissionDenied
+        save_question(obj, expected_assignment=form.original_assignment)
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        # A concurrent assignment can invalidate a form after its validation.
+        # The parent admin view rolls back its transaction before we redirect.
+        try:
+            return super().changeform_view(request, object_id, form_url, extra_context)
+        except ValidationError as error:
+            self.message_user(request, " ".join(error.messages), messages.ERROR)
+            return HttpResponseRedirect(request.path)
+
+    def render_change_form(
+        self, request, context, add=False, change=False, form_url="", obj=None
+    ):
+        context["round_ids"] = {
+            str(round.round_number): round.pk for round in QuestionRound.objects.all()
+        }
+        context["lineup_locked"] = bool(
+            obj and obj.game_id and lineup_is_locked(obj.game)
+        )
+        context["can_return_to_bank"] = bool(
+            obj
+            and obj.game_id
+            and not context["lineup_locked"]
+            and self.has_change_permission(request, obj)
+            and self.admin_site._registry[Game].has_change_permission(request, obj.game)
+        )
+        return super().render_change_form(request, context, add, change, form_url, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        if obj and obj.game_id and lineup_is_locked(obj.game):
+            return False
+        return super().has_delete_permission(request, obj)
+
+    def return_to_bank_view(self, request, question_id):
+        question = get_object_or_404(
+            Question.objects.select_related("game"), pk=question_id
+        )
+        if not self.has_change_permission(request, question):
+            raise PermissionDenied
+        game = question.game
+        if game and not self.admin_site._registry[Game].has_change_permission(
+            request, game
+        ):
+            raise PermissionDenied
+        form = ReturnToBankForm(
+            request.POST if request.method == "POST" else None,
+            initial={"expected_game_id": question.game_id},
+        )
+        if request.method == "POST" and form.is_valid():
+            try:
+                return_to_bank(
+                    question.pk, expected_game_id=form.cleaned_data["expected_game_id"]
+                )
+            except ValidationError as error:
+                form.add_error(None, " ".join(error.messages))
+            else:
+                self.message_user(request, "Question returned to the bank.")
+                return HttpResponseRedirect(
+                    reverse("admin:quiz_game_change", args=[game.pk])
+                )
+        context = {
+            **self.admin_site.each_context(request),
+            "opts": self.model._meta,
+            "title": "Return question to bank",
+            "question": question,
+            "form": form,
+            "game": game,
+            "lineup_locked": bool(game and lineup_is_locked(game)),
+        }
+        return TemplateResponse(
+            request, "admin/quiz/question/return_to_bank.html", context
+        )
+
+
+class ReturnToBankForm(forms.Form):
+    expected_game_id = forms.IntegerField(widget=forms.HiddenInput)
+
+
+class BankAssignmentForm(forms.Form):
+    question_number = forms.IntegerField(min_value=1, label="Question number")
+
+    def __init__(self, *args, game, question, **kwargs):
+        self.game = game
+        self.question = question
+        super().__init__(*args, **kwargs)
+
+    def clean(self):
+        data = super().clean()
+        if self.question.game_id is not None:
+            raise ValidationError(
+                "This question is no longer in the bank. Choose another question."
+            )
+        if lineup_is_locked(self.game):
+            raise ValidationError(
+                "This game's lineup is locked because it has been played or has a session."
+            )
+        number = data.get("question_number")
+        if number is not None:
+            if self.game.questions.filter(question_number=number).exists():
+                self.add_error(
+                    "question_number", "That slot is occupied. Choose an empty slot."
+                )
+            data["game_round"] = round_for_number(number)
+        return data
 
 
 # Admin customization for Game
@@ -394,6 +519,146 @@ class GameAdmin(admin.ModelAdmin):
     )
     ordering = ["-game_order"]
     autocomplete_fields = ["owner"]
+    change_form_template = "admin/quiz/game/change_form.html"
+
+    def get_urls(self):
+        return [
+            path(
+                "<int:game_id>/question-bank/",
+                self.admin_site.admin_view(self.question_bank_view),
+                name="quiz_game_question_bank",
+            ),
+            path(
+                "<int:game_id>/question-bank/<int:question_id>/",
+                self.admin_site.admin_view(self.add_question_view),
+                name="quiz_game_add_question",
+            ),
+        ] + super().get_urls()
+
+    def _assembly_game(self, request, game_id):
+        game = get_object_or_404(Game, pk=game_id)
+        if not self.has_change_permission(request, game):
+            raise PermissionDenied
+        if not self.admin_site._registry[Question].has_change_permission(request):
+            raise PermissionDenied
+        return game
+
+    def render_change_form(
+        self, request, context, add=False, change=False, form_url="", obj=None
+    ):
+        if obj:
+            questions = list(
+                obj.questions.select_related("category", "game_round").order_by(
+                    "question_number"
+                )
+            )
+            numbers = {question.question_number for question in questions}
+            context.update(
+                {
+                    "lineup_questions": questions,
+                    "lineup_count": len(questions),
+                    "empty_slots": [
+                        number
+                        for number in range(1, max(numbers, default=0) + 1)
+                        if number not in numbers
+                    ],
+                    "next_slot": next_question_number(obj.pk),
+                    "lineup_locked": lineup_is_locked(obj),
+                    "can_assemble": self.has_change_permission(request, obj)
+                    and self.admin_site._registry[Question].has_change_permission(
+                        request
+                    ),
+                }
+            )
+        return super().render_change_form(request, context, add, change, form_url, obj)
+
+    def question_bank_view(self, request, game_id):
+        game = self._assembly_game(request, game_id)
+        questions = (
+            Question.objects.filter(game__isnull=True)
+            .select_related("category", "question_type")
+            .order_by("-created_at", "-pk")
+        )
+        query = request.GET.get("q", "").strip()
+        if query:
+            questions = questions.filter(text__icontains=query)
+        category = request.GET.get("category", "")
+        question_type = request.GET.get("question_type", "")
+        if category.isdecimal():
+            questions = questions.filter(category_id=int(category))
+        if question_type.isdecimal():
+            questions = questions.filter(question_type_id=int(question_type))
+        page = Paginator(questions, 25).get_page(request.GET.get("page"))
+        params = request.GET.copy()
+        params.pop("page", None)
+        context = {
+            **self.admin_site.each_context(request),
+            "opts": self.model._meta,
+            "title": f"Add from question bank: {game}",
+            "game": game,
+            "page_obj": page,
+            "query": query,
+            "categories": Category.objects.order_by("name"),
+            "question_types": QuestionType.objects.order_by("name"),
+            "selected_category": category,
+            "selected_type": question_type,
+            "page_query": params.urlencode(),
+            "lineup_locked": lineup_is_locked(game),
+        }
+        return TemplateResponse(request, "admin/quiz/game/question_bank.html", context)
+
+    def add_question_view(self, request, game_id, question_id):
+        game = self._assembly_game(request, game_id)
+        question = get_object_or_404(Question, pk=question_id)
+        if not self.admin_site._registry[Question].has_change_permission(
+            request, question
+        ):
+            raise PermissionDenied
+        number = next_question_number(game.pk)
+        form = BankAssignmentForm(
+            request.POST if request.method == "POST" else None,
+            initial={"question_number": number},
+            game=game,
+            question=question,
+        )
+        if request.method == "POST" and form.is_valid():
+            try:
+                add_from_bank(question.pk, game, form.cleaned_data["question_number"])
+            except ValidationError as error:
+                form.add_error(None, " ".join(error.messages))
+            else:
+                self.message_user(
+                    request,
+                    f"Question added to {game} at slot {form.cleaned_data['question_number']}.",
+                )
+                return HttpResponseRedirect(
+                    reverse("admin:quiz_game_change", args=[game.pk])
+                )
+        proposed_round = (
+            form.cleaned_data.get("game_round")
+            if form.is_bound and hasattr(form, "cleaned_data")
+            else None
+        )
+        if not form.is_bound:
+            try:
+                proposed_round = round_for_number(number)
+            except ValidationError as error:
+                proposed_round = " ".join(error.messages)
+        context = {
+            **self.admin_site.each_context(request),
+            "opts": self.model._meta,
+            "title": f"Add question to {game}",
+            "game": game,
+            "question": question,
+            "form": form,
+            "proposed_round": proposed_round,
+            "round_names": {
+                str(round.round_number): round.name
+                for round in QuestionRound.objects.all()
+            },
+            "lineup_locked": lineup_is_locked(game),
+        }
+        return TemplateResponse(request, "admin/quiz/game/add_question.html", context)
 
     def save_model(self, request, obj, form, change):
         # Password is stored as plain text for simple game access control

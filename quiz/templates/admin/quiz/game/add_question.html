@@ -1,0 +1,23 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrahead %}{{ block.super }}<script src="{% static 'js/question_bank_assignment.js' %}" defer></script>{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> &rsaquo; <a href="{% url 'admin:quiz_game_change' game.pk %}">{{ game }}</a> &rsaquo; <a href="{% url 'admin:quiz_game_question_bank' game.pk %}">Question bank</a> &rsaquo; Add question</div>
+{% endblock %}
+
+{% block content %}
+<div class="module">
+  <h2>Selected question</h2>
+  <p>{{ question.text|linebreaksbr }}</p>
+  <p>Category: {{ question.category|default:"—" }}. Type: {{ question.question_type }}.</p>
+</div>
+<form method="post">{% csrf_token %}
+  {{ form.as_p }}
+  <p>Round: <span id="assignment-round">{{ proposed_round|default:"Determined by question number" }}</span></p>
+  <p>Numbers 1–10 use round 1, 11–19 use round 2, and 20 onward use the final round.</p>
+  {{ round_names|json_script:"assignment-round-names" }}
+  {% if not lineup_locked %}<input type="submit" value="Add question to game" class="default">{% else %}<p class="errornote">This game's lineup is locked.</p>{% endif %}
+  <a href="{% url 'admin:quiz_game_question_bank' game.pk %}">Back to question bank</a>
+</form>
+{% endblock %}

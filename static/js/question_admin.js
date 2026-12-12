@@ -1,74 +1,52 @@
-document.addEventListener('DOMContentLoaded', function() {
-    const gameSelect = document.getElementById('id_game');
-    const questionNumberInput = document.getElementById('id_question_number');
-    const gameRoundSelect = document.getElementById('id_game_round');
+document.addEventListener('DOMContentLoaded', function () {
+    const game = document.getElementById('id_game');
+    const number = document.getElementById('id_question_number');
+    const round = document.getElementById('id_game_round');
+    const roundData = document.getElementById('question-round-ids');
+    if (!game || !number || !round) return;
+    const roundIds = roundData ? JSON.parse(roundData.textContent) : {};
 
-    // Function to update game round based on question number
-    const updateGameRound = (questionNumber) => {
-        if (!gameRoundSelect || !questionNumber) {
+    const updateRound = () => {
+        const value = Number(number.value);
+        if (!game.value || !Number.isInteger(value) || value < 1) {
+            round.value = '';
             return;
         }
-
-        const qNum = parseInt(questionNumber);
-        let roundId;
-
-        // Determine which round based on question number
-        // Questions 1-10: Round 1
-        // Questions 11-19: Round 2
-        // Questions 20+: Final Round
-        if (qNum >= 1 && qNum <= 10) {
-            roundId = '1';  // Round 1 ID
-        } else if (qNum >= 11 && qNum <= 19) {
-            roundId = '2';  // Round 2 ID
-        } else if (qNum >= 20) {
-            roundId = '3';  // Final Round ID
-        }
-
-        // Set the game round select value
-        if (roundId) {
-            gameRoundSelect.value = roundId;
-        }
+        const roundNumber = value <= 10 ? 1 : value <= 19 ? 2 : 3;
+        round.value = roundIds[roundNumber] || '';
     };
 
-    if (gameSelect && questionNumberInput) {
-        // Function to get the next question number
-        const getNextQuestionNumber = async (gameId) => {
+    let suggestionRequest = 0;
+    const updateAssignment = async (gameChanged) => {
+        const requestId = ++suggestionRequest;
+        number.disabled = !game.value;
+        round.disabled = !game.value;
+        if (gameChanged || !game.value) {
+            number.value = '';
+            round.value = '';
+        }
+        if (!game.value) {
+            return;
+        }
+        if (!number.value) {
+            const gameId = game.value;
             try {
-                // Fix the URL to match your urlpatterns
                 const response = await fetch(`/quiz/next-question/${gameId}/`);
+                if (!response.ok) throw new Error('Unable to suggest a question number');
                 const data = await response.json();
-                if (data.next_number && (!questionNumberInput.value || questionNumberInput.value === '0')) {
-                    questionNumberInput.value = data.next_number;
-                    // Update game round based on the new question number
-                    updateGameRound(data.next_number);
+                // Ignore stale responses and preserve a number entered while waiting.
+                if (requestId === suggestionRequest && game.value === gameId && !number.value) {
+                    number.value = data.next_number;
+                    updateRound();
                 }
             } catch (error) {
                 console.error('Error fetching next question number:', error);
             }
-        };
-
-        // Add event listener to the game select
-        gameSelect.addEventListener('change', function() {
-            if (this.value) {
-                getNextQuestionNumber(this.value);
-            }
-        });
-
-        // Also check on page load
-        if (gameSelect.value) {
-            getNextQuestionNumber(gameSelect.value);
         }
-    }
+    };
 
-    // Add event listener to question number input for manual changes
-    if (questionNumberInput && gameRoundSelect) {
-        questionNumberInput.addEventListener('input', function() {
-            updateGameRound(this.value);
-        });
-
-        // Also update on blur (when user leaves the field)
-        questionNumberInput.addEventListener('blur', function() {
-            updateGameRound(this.value);
-        });
-    }
+    game.addEventListener('change', () => updateAssignment(true));
+    number.addEventListener('input', updateRound);
+    number.addEventListener('blur', updateRound);
+    updateAssignment(false);
 });
