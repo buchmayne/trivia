@@ -1,37 +1,55 @@
 {% extends "admin/change_form.html" %}
-{% load static %}
 
-{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/question_bank_admin.css' %}">{% endblock %}
-
-{% block after_related_objects %}
-{{ block.super }}
-{% if original %}
-<fieldset class="module">
-  <h2>Question lineup ({{ lineup_count }} questions)</h2>
-  {% if lineup_locked %}
-    <p>This lineup is locked because the game has been played or has a session.</p>
-  {% elif can_assemble %}
-    <p><a class="addlink" href="{% url 'admin:quiz_game_question_bank' original.pk %}">Add from question bank</a> — next available slot: {{ next_slot }}</p>
-  {% endif %}
-  {% if empty_slots %}<p>Empty slots: {{ empty_slots|join:", " }}</p>{% endif %}
-  <div class="results question-bank-table">
-    <table>
-      <thead><tr><th>Number</th><th>Question</th><th>Category</th><th>Round</th><th>Action</th></tr></thead>
-      <tbody>
-      {% for question in lineup_questions %}
-        <tr>
-          <td>{{ question.question_number }}</td>
-          <td><a href="{% url 'admin:quiz_question_change' question.pk %}">{{ question.text|truncatechars:180 }}</a></td>
-          <td>{{ question.category|default:"—" }}</td>
-          <td>{{ question.game_round|default:"—" }}</td>
-          <td>{% if can_assemble and not lineup_locked %}<a href="{% url 'admin:quiz_question_return_to_bank' question.pk %}">Return to bank</a>{% endif %}</td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="5">No questions yet. Add your first question from the bank.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
+{% block field_sets %}
+{% if saved_game %}
+<section class="authoring-summary" aria-labelledby="saved-game-heading">
+  <h2 id="saved-game-heading">{{ saved_game }}</h2>
+  <p class="authoring-meta">Saved game settings</p>
+  <div class="authoring-statuses">
+    <span class="authoring-badge">{% if saved_game.is_public %}Public hosting{% else %}Restricted hosting{% endif %}</span>
+    <span class="authoring-badge">{% if saved_game.is_password_protected %}Password protected{% else %}No game password{% endif %}</span>
+    {% if saved_game.is_example_game %}<span class="authoring-badge">Example game</span>{% endif %}
+    {% if saved_game.is_draft %}<span class="authoring-badge">Legacy draft</span>{% endif %}
+    <span class="authoring-badge">{% if lineup_locked %}Lineup locked{% else %}Lineup editable{% endif %}</span>
   </div>
-</fieldset>
+</section>
+<section class="module authoring-lineup" aria-labelledby="lineup-heading">
+  <h2 id="lineup-heading">Question lineup ({{ lineup_count }} questions)</h2>
+  <div class="authoring-section-body">
+    {% if lineup_locked %}
+      <p class="authoring-notice">This lineup is locked because the game has been played or has a session. Question content can still be edited, but assignment, number, and round cannot change.</p>
+    {% elif can_assemble %}
+      <div class="authoring-toolbar">
+        <a class="authoring-primary-link" href="{% url 'admin:quiz_game_question_bank' saved_game.pk %}">Add from question bank</a>
+        <span>Next available slot: {{ next_slot }}</span>
+      </div>
+    {% endif %}
+    {% if empty_slots %}<p>Empty slots: {{ empty_slots|join:", " }}</p>{% endif %}
+    {% for group in lineup_rounds %}
+      <h3 id="lineup-round-{{ forloop.counter }}">{{ group.round|default:"Unspecified round" }} <span class="authoring-meta">({{ group.questions|length }} question{{ group.questions|length|pluralize }})</span></h3>
+      <div class="authoring-table-scroll" role="region" aria-labelledby="lineup-round-{{ forloop.counter }}" tabindex="0">
+        <table class="authoring-lineup-table">
+          <thead><tr><th scope="col">Number</th><th scope="col">Question</th><th scope="col">Category</th><th scope="col">Points</th>{% if can_assemble and not lineup_locked %}<th scope="col">Action</th>{% endif %}</tr></thead>
+          <tbody>
+          {% for question in group.questions %}
+            <tr>
+              <td>{{ question.question_number }}</td>
+              <td>{% if can_view_questions %}<a href="{% url 'admin:quiz_question_change' question.pk %}">{{ question.text|striptags|truncatechars:180 }}</a>{% else %}{{ question.text|striptags|truncatechars:180 }}{% endif %}</td>
+              <td>{{ question.category|default:"—" }}</td>
+              <td>{{ question.total_points }}</td>
+              {% if can_assemble and not lineup_locked %}<td><a href="{% url 'admin:quiz_question_return_to_bank' question.pk %}" aria-label="Return question {{ question.question_number }} to bank">Return to bank</a></td>{% endif %}
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% empty %}
+      <p>No questions yet.{% if can_assemble and not lineup_locked %} Add your first question from the bank.{% endif %}</p>
+    {% endfor %}
+  </div>
+</section>
+{% else %}
+<p class="authoring-notice">Save this game first, then add questions from the question bank.</p>
 {% endif %}
+{{ block.super }}
 {% endblock %}

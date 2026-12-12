@@ -9,7 +9,8 @@ from django.urls import path, reverse
 from django.contrib.admin import SimpleListFilter
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User
-from django.utils.html import format_html
+from django.utils.html import format_html, strip_tags
+from django.utils.text import Truncator
 from .models import (
     Game,
     Category,
@@ -115,6 +116,8 @@ class QuestionAdminForm(forms.ModelForm):
             "answer_image_url": "Enter only the S3 path (e.g., /2021/March/image.jpg). CloudFront domain will be added automatically.",
         }
         widgets = {
+            "text": forms.Textarea(attrs={"rows": 5, "cols": 80}),
+            "answer_bank": forms.Textarea(attrs={"rows": 3, "cols": 80}),
             "question_image": S3ImageUploadWidget(field_name="question_image"),
             "answer_image": S3ImageUploadWidget(field_name="answer_image"),
             "question_video": S3VideoUploadWidget(field_name="question_video"),
@@ -184,6 +187,7 @@ class AnswerInlineForm(forms.ModelForm):
         model = Answer
         fields = "__all__"
         widgets = {
+            "text": forms.Textarea(attrs={"rows": 3, "cols": 80}),
             "question_image": S3ImageUploadWidget(field_name="question_image"),
             "answer_image": S3ImageUploadWidget(field_name="answer_image"),
             "question_video": S3VideoUploadWidget(field_name="question_video"),
@@ -215,38 +219,29 @@ class AnswerInlineForm(forms.ModelForm):
         return instance
 
 
-class AnswerInline(admin.TabularInline):
+class AnswerInline(admin.StackedInline):
     model = Answer
     form = AnswerInlineForm
-    extra = 4
+    extra = 0
     min_num = 1
     max_num = 10
     verbose_name = "Answer"
     verbose_name_plural = "Answers"
-    fields = [
-        "text",
-        "points",
-        "answer_text",
-        "correct_rank",
-        "question_image",
-        "answer_image",
-        "question_video",
-        "answer_video",
-    ]
-    readonly_fields = ["image_preview"]
-
-    def image_preview(self, obj):
-        if obj.question_image_url:
-            return format_html(
-                f'<img src="{obj.question_image_url}" style="max-height: 100px;" />'
-            )
-        elif obj.answer_image_url:
-            return format_html(
-                f'<img src="{obj.answer_image_url}" style="max-height: 100px;" />'
-            )
-        return "No Image"
-
-    image_preview.short_description = "Image Preview"
+    fieldsets = (
+        (None, {"fields": ("text", "answer_text", "points", "correct_rank")}),
+        (
+            "Answer media",
+            {
+                "fields": (
+                    "question_image",
+                    "answer_image",
+                    "question_video",
+                    "answer_video",
+                ),
+                "classes": ("collapse",),
+            },
+        ),
+    )
 
     def get_formset(self, request, obj=None, **kwargs):
         formset = super().get_formset(request, obj, **kwargs)
@@ -283,14 +278,56 @@ class BankAssignmentFilter(SimpleListFilter):
 class QuestionAdmin(admin.ModelAdmin):
     form = QuestionAdminForm
     list_display = (
-        "text",
-        "game",
+        "question_summary",
+        "assignment_status",
         "category",
         "question_type",
-        "question_number",
-        "game_round",
         "total_points",
-        "answer_bank",
+    )
+    fieldsets = (
+        (
+            "Question",
+            {"fields": ("text", "question_type", "category", "new_category_name")},
+        ),
+        (
+            "Scoring and answer bank",
+            {"fields": ("total_points", "answer_bank")},
+        ),
+        (
+            "Question and answer media",
+            {
+                "fields": (
+                    "question_image",
+                    "answer_image",
+                    "question_video",
+                    "answer_video",
+                ),
+                "classes": ("collapse", "after-answers"),
+            },
+        ),
+        (
+            "Game assignment",
+            {
+                "fields": ("game", "question_number", "game_round"),
+                "description": "Leave game blank to keep this question in the bank. "
+                "Choose a game to assign a number and round.",
+                "classes": ("collapse", "after-answers"),
+            },
+        ),
+        (
+            "Advanced media URLs",
+            {
+                "fields": (
+                    "question_image_url",
+                    "answer_image_url",
+                    "question_video_url",
+                    "answer_video_url",
+                ),
+                "description": "Optional path overrides for existing media. "
+                "Ordinary uploads do not require these fields.",
+                "classes": ("collapse", "after-answers"),
+            },
+        ),
     )
     list_filter = (
         BankAssignmentFilter,
@@ -308,6 +345,27 @@ class QuestionAdmin(admin.ModelAdmin):
     change_list_template = "admin/quiz/question/change_list.html"
     change_form_template = "admin/quiz/question/change_form.html"
     actions = None  # Deletion must use the protected per-question permission check.
+
+    class Media:
+        css = {"all": ("css/admin_authoring.css",)}
+
+    @admin.display(description="Question", ordering="text")
+    def question_summary(self, obj):
+        return Truncator(" ".join(strip_tags(obj.text).split())).chars(140)
+
+    @admin.display(description="Assignment", ordering="game__game_order")
+    def assignment_status(self, obj):
+        if obj.game_id is None:
+            return format_html(
+                '<span class="authoring-badge">{}</span>', "In question bank"
+            )
+        return format_html(
+            '<span class="authoring-badge">Assigned</span>'
+            '<span class="authoring-assignment">{} · Q{} · {}</span>',
+            obj.game,
+            obj.question_number,
+            obj.game_round or "Unspecified round",
+        )
 
     def get_urls(self):
         return [
@@ -342,15 +400,35 @@ class QuestionAdmin(admin.ModelAdmin):
         context["round_ids"] = {
             str(round.round_number): round.pk for round in QuestionRound.objects.all()
         }
+        # ModelForm validation mutates obj even on an invalid POST. Summaries
+        # and action availability must describe persisted state, not those edits.
+        saved = (
+            Question.objects.select_related("game", "game_round")
+            .filter(pk=obj.pk)
+            .first()
+            if obj and obj.pk
+            else None
+        )
+        context["saved_question"] = saved
+        context["can_view_question_bank"] = self.has_view_or_change_permission(request)
         context["lineup_locked"] = bool(
-            obj and obj.game_id and lineup_is_locked(obj.game)
+            saved and saved.game_id and lineup_is_locked(saved.game)
+        )
+        context["can_view_game"] = bool(
+            saved
+            and saved.game_id
+            and self.admin_site._registry[Game].has_view_or_change_permission(
+                request, saved.game
+            )
         )
         context["can_return_to_bank"] = bool(
-            obj
-            and obj.game_id
+            saved
+            and saved.game_id
             and not context["lineup_locked"]
-            and self.has_change_permission(request, obj)
-            and self.admin_site._registry[Game].has_change_permission(request, obj.game)
+            and self.has_change_permission(request, saved)
+            and self.admin_site._registry[Game].has_change_permission(
+                request, saved.game
+            )
         )
         return super().render_change_form(request, context, add, change, form_url, obj)
 
@@ -452,16 +530,11 @@ class GameAdmin(admin.ModelAdmin):
     form = GameAdminForm
     list_display = (
         "name",
-        "game_number",
-        "legacy_name",
         "owner",
-        "is_draft",
         "has_been_played",
         "is_public",
-        "is_example_game",
         "is_password_protected",
         "created_at",
-        "game_order",
     )
     list_filter = (
         "is_draft",
@@ -474,52 +547,46 @@ class GameAdmin(admin.ModelAdmin):
     readonly_fields = ("name", "game_number")
     fieldsets = (
         (
-            "Game Identity",
+            "Game details",
+            {"fields": ("name", "subtitle", "description")},
+        ),
+        (
+            "Access and hosting",
             {
-                "fields": (
-                    "name",
-                    "game_number",
-                    "subtitle",
-                    "legacy_name",
-                    "description",
-                )
+                "fields": ("owner", "is_public", "is_example_game"),
+                "description": "Hosting access and game passwords are separate settings.",
             },
         ),
         (
-            "Status",
+            "Password protection",
+            {
+                "fields": ("is_password_protected", "password"),
+                "classes": ("collapse",),
+            },
+        ),
+        (
+            "History and advanced settings",
             {
                 "fields": (
-                    "is_draft",
+                    "game_number",
                     "has_been_played",
                     "original_date",
+                    "legacy_name",
                     "game_order",
-                )
-            },
-        ),
-        (
-            "Ownership & Access",
-            {
-                "fields": (
-                    "owner",
-                    "is_public",
-                    "is_example_game",
-                )
-            },
-        ),
-        (
-            "Password Protection",
-            {
-                "fields": (
-                    "is_password_protected",
-                    "password",
+                    "is_draft",
                 ),
                 "classes": ("collapse",),
+                "description": "Legacy naming, ordering, and draft settings. "
+                "Ordinary game assembly does not require draft status.",
             },
         ),
     )
     ordering = ["-game_order"]
     autocomplete_fields = ["owner"]
     change_form_template = "admin/quiz/game/change_form.html"
+
+    class Media:
+        css = {"all": ("css/admin_authoring.css",)}
 
     def get_urls(self):
         return [
@@ -546,28 +613,45 @@ class GameAdmin(admin.ModelAdmin):
     def render_change_form(
         self, request, context, add=False, change=False, form_url="", obj=None
     ):
-        if obj:
+        game = Game.objects.filter(pk=obj.pk).first() if obj and obj.pk else None
+        context["saved_game"] = game
+        if game:
             questions = list(
-                obj.questions.select_related("category", "game_round").order_by(
+                game.questions.select_related("category", "game_round").order_by(
                     "question_number"
                 )
             )
             numbers = {question.question_number for question in questions}
+            rounds = {}
+            for question in questions:
+                group = rounds.setdefault(
+                    question.game_round_id,
+                    {"round": question.game_round, "questions": []},
+                )
+                group["questions"].append(question)
+            question_admin = self.admin_site._registry[Question]
             context.update(
                 {
-                    "lineup_questions": questions,
+                    "lineup_rounds": sorted(
+                        rounds.values(),
+                        key=lambda group: (
+                            group["round"] is None,
+                            group["round"].round_number if group["round"] else 0,
+                        ),
+                    ),
                     "lineup_count": len(questions),
                     "empty_slots": [
                         number
                         for number in range(1, max(numbers, default=0) + 1)
                         if number not in numbers
                     ],
-                    "next_slot": next_question_number(obj.pk),
-                    "lineup_locked": lineup_is_locked(obj),
-                    "can_assemble": self.has_change_permission(request, obj)
-                    and self.admin_site._registry[Question].has_change_permission(
+                    "next_slot": next_question_number(game.pk),
+                    "lineup_locked": lineup_is_locked(game),
+                    "can_view_questions": question_admin.has_view_or_change_permission(
                         request
                     ),
+                    "can_assemble": self.has_change_permission(request, game)
+                    and question_admin.has_change_permission(request),
                 }
             )
         return super().render_change_form(request, context, add, change, form_url, obj)

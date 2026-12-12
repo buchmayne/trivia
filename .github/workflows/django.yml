@@ -32,6 +32,8 @@ jobs:
         npm ci
         npm audit
         npm test -- --list --project=chromium
+    - name: Run admin UI contract tests
+      run: node --test tools/test_*ui.cjs
     - name: Audit locked Python dependencies
       run: make audit-python
 

@@ -1,0 +1,194 @@
+/* Scoped enhancements to native Django admin forms; use its light/dark palette. */
+.authoring-summary {
+    padding: 18px 20px;
+    margin-bottom: 20px;
+    border: 1px solid var(--hairline-color);
+    border-radius: 6px;
+    background: var(--darkened-bg);
+}
+
+.authoring-summary h2 {
+    margin: 0 0 10px;
+    font-size: 1.15rem;
+    overflow-wrap: anywhere;
+}
+
+.authoring-meta {
+    color: var(--body-quiet-color);
+    font-size: 0.85rem;
+    font-weight: normal;
+}
+
+.authoring-statuses,
+.authoring-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.authoring-badge {
+    display: inline-block;
+    padding: 4px 9px;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    background: var(--body-bg);
+    color: var(--body-fg);
+    font-size: 0.8rem;
+    line-height: 1.4;
+}
+
+.authoring-assignment {
+    display: block;
+    margin-top: 6px;
+    font-size: 0.85rem;
+    white-space: normal;
+}
+
+.authoring-section-body {
+    padding: 16px;
+}
+
+.authoring-lineup .authoring-primary-link {
+    display: inline-block;
+    padding: 10px 14px;
+    border-radius: 4px;
+    background: var(--button-bg);
+    color: var(--button-fg);
+    font-weight: bold;
+}
+
+.authoring-lineup .authoring-primary-link:hover {
+    background: var(--button-hover-bg);
+}
+
+.authoring-notice {
+    padding: 12px;
+    border-inline-start: 4px solid var(--primary);
+    background: var(--darkened-bg);
+    line-height: 1.6;
+}
+
+.authoring-table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    margin-bottom: 20px;
+}
+
+.authoring-table-scroll:focus-visible,
+.authoring-summary a:focus-visible,
+.authoring-toolbar a:focus-visible,
+.authoring-media-upload summary:focus-visible {
+    outline: 2px solid var(--link-fg);
+    outline-offset: 3px;
+}
+
+.authoring-lineup-table {
+    width: 100%;
+    min-width: 520px;
+}
+
+.authoring-lineup-table td,
+.authoring-lineup-table th {
+    padding: 12px 10px;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.authoring-lineup-table td:nth-child(2) {
+    width: 55%;
+}
+
+.model-question.change-list #result_list .field-question_summary {
+    min-width: 200px;
+    max-width: 520px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.model-question.change-form .aligned textarea {
+    width: 100%;
+    max-width: 52rem;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.model-question.change-form .aligned input,
+.model-question.change-form .aligned select,
+.model-game.change-form .aligned input,
+.model-game.change-form .aligned select {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.model-question.change-form .aligned .related-widget-wrapper,
+.model-game.change-form .aligned .related-widget-wrapper {
+    min-width: 0;
+}
+
+.model-question #answers-group .inline-related:not(.empty-form) {
+    margin-bottom: 18px;
+    border: 1px solid var(--hairline-color);
+    border-radius: 4px;
+}
+
+.model-question #answers-group .inline_label {
+    overflow-wrap: anywhere;
+}
+
+/* Never let native form-row styles defeat JS ranking visibility. */
+.model-question .form-row[hidden] {
+    display: none;
+}
+
+.authoring-media-upload {
+    min-width: 0;
+    max-width: 100%;
+    flex: 1;
+}
+
+.authoring-media-upload img,
+.authoring-media-upload video {
+    display: block;
+    max-width: min(100%, 320px);
+    max-height: 180px;
+    margin-top: 10px;
+}
+
+.authoring-media-upload details {
+    margin-top: 10px;
+}
+
+.authoring-media-upload summary {
+    cursor: pointer;
+    color: var(--link-fg);
+}
+
+.authoring-media-upload .authoring-storage-label {
+    display: block;
+    float: none;
+    width: auto;
+    padding: 10px 0 5px;
+}
+
+.authoring-media-upload input[type="text"] {
+    width: min(100%, 36rem);
+}
+
+@media (max-width: 767px) {
+    .authoring-summary,
+    .authoring-section-body {
+        padding: 12px;
+    }
+
+    .model-question.change-form .aligned .flex-container,
+    .model-game.change-form .aligned .flex-container {
+        min-width: 0;
+        flex-wrap: wrap;
+    }
+
+    .authoring-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
