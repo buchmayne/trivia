@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "boto3>=1.38.9",
-    "django>=5.2.17,<6.0",
+    "django>=5.2.20,<6.0",
     "django-allauth>=0.61.0",
     "django-filter==25.1",
     "django-ratelimit>=4.1.0",
@@ -24,6 +24,8 @@ dependencies = [
 required-version = ">=0.13.5"
 # Delay new registry artifacts; ordinary installs retain the reviewed lockfile.
 exclude-newer = "7 days"
+# Security floor for pip-audit's transitive dependency; not a production dependency.
+constraint-dependencies = ["filelock>=4.3.0"]
 # Temporary security exception: pyasn1 0.6.5 fixes four decoder DoS advisories.
 # Only artifacts before this fixed cutoff are allowed (not future releases).
 # Remove on/after 2026-11-03 06:33 UTC, once both fixed artifacts are seven days old.
