@@ -10,6 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300,400,500,600,700&family=JetBrains+Mono:wght@400,500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
     <link rel="stylesheet" href="{% static 'css/session.css' %}">
+    <link rel="stylesheet" href="{% static 'css/home-nav.css' %}">
     <style>
         .results-container {
             max-width: 900px;
@@ -196,6 +197,7 @@
     </style>
 </head>
 <body>
+    {% include 'includes/home_nav.html' %}
     <div class="results-container">
         <header>
             <h1 class="results-title">{{ session.game.name }}</h1>

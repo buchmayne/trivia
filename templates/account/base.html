@@ -7,14 +7,20 @@
     <title>{% block title %}Account{% endblock %} - Third Wave Trivia</title>
     <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
     <link rel="stylesheet" href="{% static 'css/session.css' %}">
+    <link rel="stylesheet" href="{% static 'css/home-nav.css' %}">
     <style>
+        .auth-page {
+            display: flex;
+            flex-direction: column;
+            background: var(--sand);
+        }
+
         .auth-container {
-            min-height: 100vh;
+            flex: 1;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 2rem 1rem;
-            background: var(--sand);
+            padding: 1rem 1rem 2rem;
         }
 
         .auth-card {
@@ -37,7 +43,6 @@
             font-size: 1.5rem;
             font-weight: 700;
             color: var(--deep-ocean);
-            text-decoration: none;
             display: inline-flex;
             align-items: center;
             gap: 0.5rem;
@@ -200,29 +205,17 @@
             font-size: 0.85rem;
             margin-top: 0.25rem;
         }
-
-        .back-home {
-            display: block;
-            text-align: center;
-            margin-top: 1.5rem;
-            color: var(--text-secondary);
-            font-size: 0.9rem;
-            text-decoration: none;
-        }
-
-        .back-home:hover {
-            color: var(--seafoam-dark);
-        }
     </style>
 </head>
-<body>
+<body class="auth-page">
+    {% include 'includes/home_nav.html' %}
     <div class="auth-container">
         <div class="auth-card">
             <div class="auth-header">
-                <a href="{% url 'home' %}" class="auth-logo">
-                    <span class="auth-logo-icon">~</span>
+                <div class="auth-logo">
+                    <span class="auth-logo-icon" aria-hidden="true">~</span>
                     <span>Third Wave Trivia</span>
-                </a>
+                </div>
                 {% block header %}{% endblock %}
             </div>
 
@@ -235,8 +228,6 @@
             {% block content %}{% endblock %}
 
             {% block footer %}{% endblock %}
-
-            <a href="{% url 'home' %}" class="back-home">Back to home</a>
         </div>
     </div>
 </body>

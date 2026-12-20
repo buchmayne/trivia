@@ -1,0 +1,16 @@
+{% extends "account/base.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Account Inactive" %}{% endblock %}
+
+{% block header %}
+    <h1 class="auth-title">{% translate "Account Inactive" %}</h1>
+    <p class="auth-subtitle">{% translate "This account is inactive." %}</p>
+{% endblock %}
+
+{% block footer %}
+    <div class="auth-footer">
+        <p><a href="{% url 'account_login' %}">{% translate "Sign In" %}</a></p>
+        <p><a href="{% url 'account_signup' %}">{% translate "Sign Up" %}</a></p>
+    </div>
+{% endblock %}

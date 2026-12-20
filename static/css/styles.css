@@ -298,17 +298,6 @@ body.hero-slim .hero-title {
     display: inline-block;
 }
 
-/* Gallery Footer - return to landing page */
-.gallery-footer {
-    margin-top: 2.5rem;
-    display: flex;
-    justify-content: center;
-}
-
-.gallery-home-button::before {
-    content: "\2190 ";
-}
-
 /* ----------------------------------------
    Game Overview Styles
    ---------------------------------------- */

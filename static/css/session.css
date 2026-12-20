@@ -1037,11 +1037,8 @@ textarea:focus {
     );
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 2rem;
     position: relative;
-    overflow: hidden;
+    overflow-x: clip;
 }
 
 /* Subtle wave decoration at the bottom of landing */
@@ -1060,7 +1057,9 @@ textarea:focus {
 
 .landing-container {
     max-width: 540px;
-    width: 100%;
+    width: calc(100% - 2rem);
+    margin: auto;
+    padding-block: 1rem 2rem;
     text-align: center;
     z-index: 1;
 }
@@ -1133,19 +1132,6 @@ textarea:focus {
     transform: translateY(-2px);
 }
 
-.landing-back {
-    display: inline-block;
-    margin-top: 2.5rem;
-    color: var(--text-on-dark-muted);
-    text-decoration: none;
-    font-size: 0.95rem;
-    transition: color var(--transition-fast);
-}
-.landing-back:hover {
-    color: var(--ov-cream);
-    text-decoration: underline;
-}
-
 /* ----------------------------------------
    Form Pages (Host, Join)
    ---------------------------------------- */
@@ -1156,7 +1142,7 @@ textarea:focus {
         var(--ov-navy-mid) 55%,
         var(--ov-blue-mid) 100%
     );
-    padding: 2rem;
+    padding-bottom: 2rem;
     position: relative;
 }
 
@@ -1176,6 +1162,7 @@ textarea:focus {
 
 .form-page-container {
     max-width: 600px;
+    width: calc(100% - 2rem);
     margin: 0 auto;
     padding-top: 1.5rem;
     position: relative;
