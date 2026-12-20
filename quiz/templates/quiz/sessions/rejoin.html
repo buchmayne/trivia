@@ -10,8 +10,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
     <link rel="stylesheet" href="{% static 'css/session.css' %}">
+    <link rel="stylesheet" href="{% static 'css/home-nav.css' %}">
 </head>
 <body class="form-page-body">
+    {% include 'includes/home_nav.html' %}
     <div class="form-page-container" style="max-width: 500px; padding-top: 3rem;">
         <h1 class="form-page-title">Rejoin a Game</h1>
 

@@ -27,8 +27,7 @@
                    id="id_login"
                    placeholder="your@email.com"
                    value="{{ form.login.value|default:'' }}"
-                   required
-                   autofocus>
+                   required>
             {% if form.login.errors %}
                 <ul class="errorlist">
                     {% for error in form.login.errors %}

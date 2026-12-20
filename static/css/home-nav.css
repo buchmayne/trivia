@@ -1,0 +1,38 @@
+.site-home-nav {
+    position: relative;
+    padding: 0.75rem 1rem;
+}
+
+.site-home-link {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--ov-mist);
+    border-radius: var(--radius-sm);
+    background: var(--ov-ink);
+    color: var(--ov-cream);
+    font: 600 0.9375rem/1.25 system-ui, sans-serif;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.site-home-link:hover {
+    text-decoration: underline;
+    background: var(--ov-navy-mid);
+}
+
+.site-home-link:focus-visible {
+    /* Light and dark edges keep the focus cue visible over either palette. */
+    outline: 3px solid var(--ov-cream);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 7px var(--ov-ink);
+}
+
+@media (forced-colors: active) {
+    .site-home-link:focus-visible {
+        outline-color: Highlight;
+    }
+}

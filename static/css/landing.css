@@ -79,28 +79,30 @@ img {
     right: 0;
     z-index: 100;
     padding: var(--space-md) var(--space-lg);
-    transition: all var(--transition-medium);
+    transition: background-color var(--transition-medium),
+                backdrop-filter var(--transition-medium),
+                box-shadow var(--transition-medium);
 }
 
 .nav.scrolled {
     background: rgba(10, 14, 31, 0.92);
     backdrop-filter: blur(16px);
     box-shadow: var(--shadow-soft);
-    padding: var(--space-sm) var(--space-lg);
 }
 
 .nav-inner {
-    max-width: 1280px;
-    margin: 0 auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
 }
 
-.nav-logo {
+.nav-identity {
     display: flex;
     align-items: center;
-    gap: var(--space-xs);
+    gap: var(--space-sm);
+}
+
+.nav-brand {
     font-family: var(--font-display);
     font-weight: 500;
     font-size: 1.1rem;
@@ -646,6 +648,11 @@ img {
 
     .nav {
         padding: var(--space-sm);
+    }
+
+    .nav-brand,
+    .nav-user {
+        display: none;
     }
 
     .hero-content {

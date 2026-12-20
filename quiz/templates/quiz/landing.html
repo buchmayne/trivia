@@ -10,15 +10,16 @@
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400&family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
     <link rel="stylesheet" href="{% static 'css/landing.css' %}">
+    <link rel="stylesheet" href="{% static 'css/home-nav.css' %}">
 </head>
 <body>
     <!-- Navigation -->
-    <nav class="nav">
+    <nav class="nav" aria-label="Site">
         <div class="nav-inner">
-            <a href="{% url 'home' %}" class="nav-logo">
-                <span class="logo-icon">~</span>
-                <span class="logo-text">Third Wave Trivia</span>
-            </a>
+            <div class="nav-identity">
+                {% include 'includes/home_link.html' with current=True %}
+                <span class="nav-brand">Third Wave Trivia</span>
+            </div>
             <div class="nav-auth">
                 {% if user.is_authenticated %}
                     <a href="{% url 'quiz:session_my_games' %}" class="nav-signin">My Games</a>
@@ -139,10 +140,10 @@
     <!-- Footer -->
     <footer class="footer">
         <div class="footer-inner">
-            <a href="{% url 'home' %}" class="footer-logo">
-                <span class="logo-icon">~</span>
-                <span class="logo-text">Third Wave Trivia</span>
-            </a>
+            <div class="footer-logo">
+                <span class="logo-icon" aria-hidden="true">~</span>
+                <span>Third Wave Trivia</span>
+            </div>
             <p class="footer-tagline">Celebrating curiosity, one question at a time.</p>
             <p class="footer-copyright">2025 Third Wave Trivia. All rights reserved.</p>
         </div>

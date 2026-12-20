@@ -10,6 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
     <link rel="stylesheet" href="{% static 'css/session.css' %}">
+    <link rel="stylesheet" href="{% static 'css/home-nav.css' %}">
     <style>
         .my-games-container {
             max-width: 900px;
@@ -84,6 +85,7 @@
     </style>
 </head>
 <body>
+    {% include 'includes/home_nav.html' %}
     {% csrf_token %}
     <div class="my-games-container">
         <h1 class="my-games-title">My Games</h1>
