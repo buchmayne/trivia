@@ -49,6 +49,10 @@ for (const width of [1280, 320]) {
           expect(link.y + link.height).toBeLessThanOrEqual(heading.y);
         }
         await page.keyboard.press('Tab');
+        if (path === '/') {
+          await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
+          await page.keyboard.press('Tab');
+        }
         await expect(home).toBeFocused();
         await expect(home).toHaveCSS('outline-style', 'solid');
         await expect(home).toHaveCSS('outline-width', '3px');
@@ -61,7 +65,7 @@ for (const width of [1280, 320]) {
 
     test('Home and Gallery are reachable by click or tap', async ({ page }) => {
       await page.goto('/');
-      const gallery = page.getByRole('link', { name: 'Explore Questions' });
+      const gallery = page.getByRole('link', { name: 'Browse sample questions' });
       if (width === 320) await gallery.tap();
       else await gallery.click();
       await expect(page).toHaveURL('/quiz/gallery/');
@@ -80,9 +84,8 @@ test('wide Home nav keeps its top-left gutter when scrolled', async ({ page }) =
   expect(before.y).toBeGreaterThanOrEqual(8);
 
   await page.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }));
-  await expect(page.getByRole('navigation', { name: 'Site' })).toHaveCSS(
-    'background-color', 'rgba(10, 14, 31, 0.92)',
-  );
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await expect(page.getByRole('banner')).toHaveCSS('background-color', 'rgb(10, 14, 31)');
   await expect(home).toBeInViewport({ ratio: 1 });
   const after = (await home.boundingBox())!;
   expect(after.x).toBe(before.x);

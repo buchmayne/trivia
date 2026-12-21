@@ -24,17 +24,37 @@ class LandingPageViewTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "quiz/landing.html")
 
-    def test_hides_my_games_link_when_anonymous(self):
+    def test_guest_account_links(self):
         response = self.client.get(self.url)
-        self.assertNotContains(response, reverse("quiz:session_my_games"))
+        for name in ("account_login", "account_signup"):
+            self.assertContains(response, f'href="{reverse(name)}"')
+        for name in ("quiz:session_my_games", "account_logout"):
+            self.assertNotContains(response, f'href="{reverse(name)}"')
 
-    def test_shows_my_games_link_when_authenticated(self):
-        create_verified_user(username="homeuser", email="home@example.com")
-        self.client.login(username="homeuser", password="testpass123")
-
+    def test_signed_in_account_links_without_email(self):
+        email = "a-very-long-homepage-test-email-address@example.com"
+        user = create_verified_user(username="homeuser", email=email)
+        self.client.force_login(user)
         response = self.client.get(self.url)
 
-        self.assertContains(response, reverse("quiz:session_my_games"))
+        for name in ("quiz:session_my_games", "account_logout"):
+            self.assertContains(response, f'href="{reverse(name)}"')
+        for name in ("account_login", "account_signup"):
+            self.assertNotContains(response, f'href="{reverse(name)}"')
+        self.assertNotContains(response, email)
+
+    def test_public_actions_link_directly_to_their_destinations(self):
+        response = self.client.get(self.url)
+        for name in (
+            "quiz:session_join",
+            "quiz:session_host",
+            "quiz:session_rejoin_page",
+            "quiz:gallery",
+            "quiz:analytics",
+        ):
+            with self.subTest(name=name):
+                self.assertContains(response, f'href="{reverse(name)}"')
+        self.assertNotContains(response, f'href="{reverse("quiz:session_landing")}"')
 
 
 class GameListViewTest(TestCase):
