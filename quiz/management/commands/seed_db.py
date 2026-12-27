@@ -20,6 +20,8 @@ EXCLUDED_MODELS = {
     "auth.user",
     "quiz.userprofile",
     "account.emailaddress",
+    # Private staging and approval receipts are not content
+    "quiz.aidraft",
     # Sessions - ephemeral, not part of content
     "quiz.gamesession",
     "quiz.sessionteam",

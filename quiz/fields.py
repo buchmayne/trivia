@@ -1,5 +1,7 @@
+import re
+
 from django import forms
-from django.core.exceptions import ValidationError
+from django.core.exceptions import SuspiciousFileOperation, ValidationError
 from django.core.files.base import ContentFile
 from django.db import models
 from django.conf import settings
@@ -117,6 +119,11 @@ class S3ImageField(models.FileField):
         """
         Get the path from get_upload_path and modify it to avoid Django's security check
         """
+        if getattr(instance, "_ai_draft_image_upload", False) is True:
+            # Only approval sets this transient flag and supplies these filenames.
+            if not re.fullmatch(r"ai-[0-9a-f]{16}\.webp", filename):
+                raise SuspiciousFileOperation("Invalid AI draft image filename.")
+            return f"question-bank/ai-drafts/{filename}"
         full_path = get_upload_path(instance, filename)
         # Remove leading slash for Django's security check but preserve path structure
         if full_path.startswith("/"):

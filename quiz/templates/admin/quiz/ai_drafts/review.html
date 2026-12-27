@@ -1,0 +1,101 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/ai_drafts.css' %}">{% endblock %}
+
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> › <a href="{% url 'admin:quiz_aidraft_inbox' %}">AI Drafts</a> › Review</div>{% endblock %}
+
+{% block content %}
+<article class="draft-review">
+  <p class="draft-status" data-testid="draft-status">{{ status_label }}</p>
+  {% include "admin/quiz/ai_drafts/_variant.html" %}
+  {% if draft.approved_at %}
+    <section data-testid="draft-receipt" class="draft-card">
+      <h2>{{ draft.payload.text }}</h2>
+      <p>Added to the question bank on {{ draft.approved_at }}.</p>
+      {% if can_open_question %}
+        {% if draft.approved_question_id %}<p><a href="{% url 'admin:quiz_question_change' draft.approved_question_id %}">Open question #{{ draft.approved_question_id }}</a> · <a href="{% url 'admin:quiz_aidraft_evidence_detail' draft.approved_question_id %}">View current saved evidence</a></p>
+        {% else %}<p>This receipt no longer links to a bank question. <a href="{% url 'admin:quiz_aidraft_evidence_index' %}">Find reloaded questions in Saved evidence</a>.</p>{% endif %}
+      {% endif %}
+      {% if evidence %}
+        <h3>Sources and ratings at approval</h3>
+        {% include "admin/quiz/ai_drafts/_evidence.html" %}
+      {% else %}<p>No approval-time evidence was captured for this older receipt.</p>{% endif %}
+    </section>
+  {% else %}
+    <p class="draft-byline">{{ payload.type }} · {{ payload.category }} · {{ payload.total_points }} point{{ payload.total_points|pluralize }}</p>
+    <nav class="draft-toggle" aria-label="Preview mode">
+      <a data-testid="draft-player" href="{% url 'admin:quiz_aidraft_review' draft.pk %}" {% if not reveal %}aria-current="page"{% endif %}>Player</a>
+      <a data-testid="draft-reveal" href="{% url 'admin:quiz_aidraft_review' draft.pk %}?view=reveal" {% if reveal %}aria-current="page"{% endif %}>Reveal</a>
+    </nav>
+    {% if missing %}<p class="draft-warning" data-testid="draft-missing-visual">Missing {{ missing|join:" and " }} image. Approval is unavailable until a complete bundle is staged.</p>{% endif %}
+    {% if format_issues %}
+      <div class="draft-warning" data-testid="draft-needs-format">
+        <p>Needs format. Fix editable fields below in Reveal, or stage a corrected ZIP for changes to type, scoring or visuals.</p>
+        {% for issue in format_issues %}<p>{{ issue }}</p>{% endfor %}
+      </div>
+    {% endif %}
+    {% if setup_issues %}
+      <div class="draft-warning" data-testid="draft-needs-setup">
+        {% for issue in setup_issues %}<p>{{ issue }}</p>{% endfor %}
+      </div>
+    {% endif %}
+    <section class="draft-preview draft-card{% if image_side or image_missing %} draft-has-media{% endif %}" data-testid="draft-preview" aria-label="{% if reveal %}Reveal{% else %}Player{% endif %} preview">
+      {% if image_side %}
+        <figure class="draft-figure">
+          {% url 'admin:quiz_aidraft_image' draft.pk image_side as preview_url %}
+          <img data-testid="draft-image" src="{{ preview_url }}" alt="{{ image_side|capfirst }} image">
+          <figcaption><a data-testid="draft-image-full" href="{{ preview_url }}" target="_blank" rel="noopener noreferrer">Open full-size image</a></figcaption>
+        </figure>
+      {% elif image_missing %}
+        <p class="draft-image-missing">No image bundled for this view.</p>
+      {% endif %}
+      <div class="draft-preview-text">
+        <h2 data-testid="draft-question">{{ payload.text }}</h2>
+        {% if payload.answer_bank %}
+          <h3>Answer bank</h3><p data-testid="draft-bank">{{ payload.answer_bank|join:", " }}</p>
+          <ol class="draft-clues" data-testid="draft-clues">
+            {% for item in payload.answers %}
+              <li>{{ item.text }}{% if reveal %} — <strong>{{ item.answer_text }}</strong>{% endif %}</li>
+            {% endfor %}
+          </ol>
+        {% else %}
+          {% if payload.type == 'Multiple Open Ended' and payload.answers.0.text %}<p>{{ payload.answers.0.text }}</p>{% endif %}
+          {% if reveal %}<p data-testid="draft-key"><strong>Answer:</strong> {{ payload.answers.0.answer_text }}</p>{% endif %}
+        {% endif %}
+      </div>
+    </section>
+    {% if reveal %}
+      {% include "admin/quiz/ai_drafts/_credits.html" %}
+      <form class="draft-editor" method="post" action="{% url 'admin:quiz_aidraft_edit' draft.pk %}" data-testid="draft-editor">
+        {% csrf_token %}
+        {{ form.revision }}
+        <h2>Edit and approve</h2>
+        {{ form.revision.errors }}{{ form.non_field_errors }}
+        <div class="draft-card">
+          {{ form.text.as_field_group }}
+          <div class="draft-rating">{{ form.difficulty.as_field_group }}</div>
+        </div>
+        {% for row in form.items %}
+          <fieldset class="draft-card draft-item">
+            <legend>Answer {{ forloop.counter }}</legend>
+            {% if row.text %}<div>{{ row.text.as_field_group }}</div>{% endif %}
+            <div>{{ row.answer_text.as_field_group }}</div>
+            <div class="draft-rating">{{ row.difficulty.as_field_group }}</div>
+            {% include "admin/quiz/ai_drafts/_citation.html" with citation=row.citation %}
+          </fieldset>
+        {% endfor %}
+        <div class="draft-actions">
+          <button type="submit" data-testid="draft-save">Save edits</button>
+          <button type="submit" class="default" data-testid="draft-approve" formaction="{% url 'admin:quiz_aidraft_approve' draft.pk %}" {% if missing or setup_issues or format_issues %}disabled{% endif %}>Approve and add to question bank</button>
+        </div>
+      </form>
+    {% endif %}
+    <form class="draft-discard" method="post" action="{% url 'admin:quiz_aidraft_discard' draft.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="revision" value="{{ draft.revision|stringformat:'d' }}">
+      <button type="submit" data-testid="draft-discard">Discard pending draft</button>
+    </form>
+  {% endif %}
+</article>
+{% endblock %}

@@ -47,7 +47,12 @@ python3.13 tools/worker_env.py migrate alice
 python3.13 tools/worker_env.py seed alice
 python3.13 tools/worker_env.py test alice quiz.tests.test_api
 python3.13 tools/worker_env.py test alice  # full Django test suite
+# Optional local AI Drafts handoff (requires an eligible staff reviewer):
+python3.13 tools/worker_env.py stage-ai-draft alice --reviewer alice /path/to/bundle.zip
+python3.13 tools/worker_env.py stage-ai-draft alice --reviewer alice --variant-of 5 /path/to/variant.zip
 ```
+
+See the [AI Drafts bundle and review workflow](../docs/AI_DRAFTS.md).
 
 The launcher uses the worker's `.venv` and private `.env` without inheriting app credentials. It injects the configured port from the manifest. Local settings serve uploads under `/media/` from the worktree, use in-memory cache and console email, and scope Django's process home and temporary files to the worktree. Don't run live imports, deployment commands, or use credentials from another checkout. Use separate browser contexts for concurrent workers because cookies aren't scoped by port.
 

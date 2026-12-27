@@ -1,0 +1,29 @@
+{% extends "admin/base_site.html" %}
+
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> › {% if can_review %}<a href="{% url 'admin:quiz_aidraft_inbox' %}">AI Drafts</a>{% else %}AI Drafts{% endif %} › Saved evidence</div>{% endblock %}
+
+{% block content %}
+<p>Sources and ratings saved with approved questions, including reloaded content.</p>
+{% if page.object_list %}
+<div class="results">
+  <table data-testid="saved-evidence-index">
+    <thead><tr><th scope="col">Question</th><th scope="col">Difficulty</th></tr></thead>
+    <tbody>
+      {% for question in page %}
+        <tr>
+          <th scope="row"><a href="{% url 'admin:quiz_aidraft_evidence_detail' question.pk %}">{{ question.text|truncatechars:140 }}</a></th>
+          <td>{{ question.editorial_metadata.difficulty|default:"Not rated" }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if page.paginator.num_pages > 1 %}
+<nav aria-label="Evidence pages" class="paginator">
+  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}
+  Page {{ page.number }} of {{ page.paginator.num_pages }}
+  {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}<p>No saved evidence yet.</p>{% endif %}
+{% endblock %}

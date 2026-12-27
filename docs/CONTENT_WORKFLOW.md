@@ -30,6 +30,11 @@ uv run manage.py runserver
 # 3. (Optional) Smoke-test in the live session UI at /quiz/play/
 ```
 
+For the isolated local [AI Drafts pilot](AI_DRAFTS.md), stage a v2 bundle into a
+reviewer's private inbox. Only approval creates a bank question. The normal
+content export includes the approved Question and Answers and their editorial
+metadata, but not inbox rows or staged images.
+
 ## Deploy content to production
 
 ```bash
