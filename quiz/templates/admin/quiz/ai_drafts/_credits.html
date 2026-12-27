@@ -1,0 +1,9 @@
+{% if photo_credits %}
+  <div class="draft-credits" data-testid="draft-credits">
+    {% for side, visual in photo_credits %}
+      <p><strong>{{ side|capfirst }} image:</strong> {{ visual.credit|default:"" }}
+        {% if visual.source_url %}<a href="{{ visual.source_url }}" target="_blank" rel="noopener noreferrer">Image source</a>{% endif %}
+      </p>
+    {% endfor %}
+  </div>
+{% endif %}

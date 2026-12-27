@@ -1,0 +1,33 @@
+{% extends "admin/base_site.html" %}
+
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> › AI Drafts</div>{% endblock %}
+
+{% block content %}
+<p>Only drafts assigned to you appear here. A draft enters the question bank only when you approve it.</p>
+{% if can_view_evidence %}<p><a data-testid="saved-evidence-link" href="{% url 'admin:quiz_aidraft_evidence_index' %}">Saved evidence</a></p>{% endif %}
+{% if rows %}
+<div class="results">
+  <table id="ai-drafts-inbox">
+    <thead><tr><th scope="col">Draft</th><th scope="col">Difficulty</th><th scope="col">Status</th><th scope="col">Received</th></tr></thead>
+    <tbody>
+      {% for draft, status, origin_available in rows %}
+        <tr data-testid="draft-row">
+          <th scope="row"><a href="{% url 'admin:quiz_aidraft_review' draft.pk %}">{{ draft.payload.text|truncatechars:140 }}</a>
+            {% include "admin/quiz/ai_drafts/_variant.html" %}
+          </th>
+          <td data-testid="draft-difficulty">{% if draft.approved_at %}{% if draft.payload.evidence.difficulty %}{{ draft.payload.evidence.difficulty }}/5{% else %}—{% endif %}{% else %}{{ draft.payload.difficulty }}/5{% endif %}</td>
+          <td data-testid="draft-status">{{ status }}</td><td>{{ draft.created_at }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if page.paginator.num_pages > 1 %}
+<nav aria-label="Inbox pages" class="paginator">
+  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}
+  Page {{ page.number }} of {{ page.paginator.num_pages }}
+  {% if page.has_next %}<a href="?page={{ page.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}<p>No drafts assigned to you.</p>{% endif %}
+{% endblock %}

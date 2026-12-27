@@ -175,7 +175,7 @@
                 <ul class="answer-list open-ended">
                     {% for answer in question.answers.all %}
                         <li class="answer-item">
-                            <div class="answer-text">{{ answer.text }} - <strong>{{ answer.answer_text }}</strong></div>
+                            <div class="answer-text">{% if answer.text %}{{ answer.text }} - {% endif %}<strong>{{ answer.answer_text }}</strong></div>
                             {% if answer.answer_image_url %}
                                 <div class="answer-image">
                                     <img src="{{ answer.answer_image_url }}" alt="{{ answer.text }}" class="responsive-image">
@@ -202,6 +202,12 @@
                                 </div>
                             {% endif %}
                         </li>
+                    {% endfor %}
+                </ul>
+            {% elif question.question_type.name == 'Standard' %}
+                <ul class="answer-list open-ended">
+                    {% for answer in question.answers.all %}
+                        <li class="answer-item"><div class="answer-text">{{ answer.answer_text }}</div></li>
                     {% endfor %}
                 </ul>
             {% else %}

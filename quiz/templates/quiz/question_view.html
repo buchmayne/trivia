@@ -128,8 +128,9 @@
             {% elif question.question_type.name == 'Multiple Open Ended' %}
                 <ul class="answer-list open-ended">
                     {% for answer in question.answers.all %}
+                      {% if answer.text or answer.question_image_url or answer.question_video_url %}
                         <li class="answer-item">
-                            <div class="answer-text">{{ answer.text }}</div>
+                            {% if answer.text %}<div class="answer-text">{{ answer.text }}</div>{% endif %}
                             {% if answer.question_image_url %}
                                 <div class="answer-image">
                                     <img src="{{ answer.question_image_url }}" alt="{{ answer.text }}" class="responsive-image">
@@ -144,9 +145,10 @@
                                 </div>
                             {% endif %}
                         </li>
+                      {% endif %}
                     {% endfor %}
                 </ul>
-            {% else %}
+            {% elif question.question_type.name != 'Standard' %}
                 <p class="error-message">Question type not defined.</p>
             {% endif %}
         </div>

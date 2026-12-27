@@ -1,0 +1,11 @@
+<p>Question difficulty: {{ evidence.difficulty|default:"Not rated" }}</p>
+<ol>
+  {% for item in evidence.items %}
+    <li>
+      <strong>{{ item.answer_text }}</strong>
+      <p>Item difficulty: {{ item.difficulty|default:"Not rated" }}</p>
+      {% if item.citation %}{% include "admin/quiz/ai_drafts/_citation.html" with citation=item.citation %}{% endif %}
+    </li>
+  {% endfor %}
+</ol>
+{% include "admin/quiz/ai_drafts/_credits.html" %}

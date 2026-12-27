@@ -882,6 +882,7 @@ def main():
         "test",
         "migrate",
         "seed",
+        "stage-ai-draft",
         "set-port",
         "destroy",
     ):
@@ -895,6 +896,10 @@ def main():
         if name == "test":
             p.add_argument("labels", nargs="*")
             p.add_argument("--smoke", action="store_true")
+        if name == "stage-ai-draft":
+            p.add_argument("bundle", type=Path)
+            p.add_argument("--reviewer", required=True)
+            p.add_argument("--variant-of", type=int, metavar="DRAFT_ID")
         if name == "destroy":
             p.add_argument("--yes", action="store_true")
     args = parser.parse_args()
@@ -993,6 +998,18 @@ def main():
             )
         elif args.action == "migrate":
             manage(worker, "migrate", "--noinput")
+        elif args.action == "stage-ai-draft":
+            manage(
+                worker,
+                "stage_ai_draft",
+                str(args.bundle.absolute()),
+                f"--reviewer={args.reviewer}",
+                *(
+                    [f"--variant-of={args.variant_of}"]
+                    if args.variant_of is not None
+                    else []
+                ),
+            )
         else:
             require(
                 (Path(worker["path"]) / "env/worker-seed.json").is_file(),

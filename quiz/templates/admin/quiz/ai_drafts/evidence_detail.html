@@ -1,0 +1,16 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/ai_drafts.css' %}">{% endblock %}
+
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> › AI Drafts › <a href="{% url 'admin:quiz_aidraft_evidence_index' %}">Saved evidence</a> › Question</div>{% endblock %}
+
+{% block content %}
+<article class="draft-review">
+  <section class="draft-card" data-testid="saved-evidence-detail">
+    <h2>{{ question.text }}</h2>
+    <p><a href="{% url 'admin:quiz_question_change' question.pk %}">Open question #{{ question.pk }}</a></p>
+    {% include "admin/quiz/ai_drafts/_evidence.html" %}
+  </section>
+</article>
+{% endblock %}

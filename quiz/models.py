@@ -1,5 +1,6 @@
 from datetime import date
 
+from django.conf import settings
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
@@ -172,6 +173,7 @@ class Question(models.Model):
 
     text = models.TextField()
     answer_bank = models.TextField(blank=True, null=True)
+    editorial_metadata = models.JSONField(default=dict, blank=True, editable=False)
 
     question_type = models.ForeignKey(
         QuestionType, on_delete=models.CASCADE, related_name="questions"
@@ -254,6 +256,7 @@ class Answer(models.Model):
 
     # New fields for answer details:
     answer_text = models.CharField(max_length=255, blank=True, null=True)
+    editorial_metadata = models.JSONField(default=dict, blank=True, editable=False)
 
     question_image_url = CloudFrontURLField(blank=True, null=True)
     answer_image_url = CloudFrontURLField(blank=True, null=True)
@@ -286,6 +289,31 @@ class Answer(models.Model):
             self.display_order = max_order + 1
 
         super().save(*args, **kwargs)
+
+
+class AIDraft(models.Model):
+    """Private inbox item; never part of the content fixture."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    bundle_digest = models.CharField(max_length=64)
+    payload = models.JSONField()
+    # Private staging-time comparison, retained on the approval receipt.
+    variant_origin = models.JSONField(null=True, editable=False)
+    player_image = models.BinaryField(null=True)
+    reveal_image = models.BinaryField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    revision = models.PositiveIntegerField(default=0)
+    approved_at = models.DateTimeField(null=True)
+    approved_question = models.ForeignKey(
+        Question, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("owner", "bundle_digest"), name="ai_draft_owner_bundle_unique"
+            )
+        ]
 
 
 # ANALYTICS MODELS

@@ -1,0 +1,6 @@
+{% if draft.variant_origin %}
+  <p data-testid="draft-variant">
+    Variant of {% if origin_available %}<a href="{% url 'admin:quiz_aidraft_review' draft.variant_origin.draft_id %}">Draft #{{ draft.variant_origin.draft_id }}</a>{% else %}Draft #{{ draft.variant_origin.draft_id }} (no longer available){% endif %}
+    · Difficulty: {{ draft.variant_origin.difficulty }}/5 → {% if draft.approved_at %}{{ draft.payload.evidence.difficulty }}{% else %}{{ draft.payload.difficulty }}{% endif %}/5
+  </p>
+{% endif %}

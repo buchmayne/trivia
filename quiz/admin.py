@@ -25,6 +25,7 @@ from .models import (
     UserProfile,
 )
 from .widgets import S3ImageUploadWidget, S3VideoUploadWidget
+from .ai_drafts import can_review, can_view_evidence
 from .question_bank import (
     add_from_bank,
     assignment,
@@ -375,6 +376,16 @@ class QuestionAdmin(admin.ModelAdmin):
                 name="quiz_question_return_to_bank",
             ),
         ] + super().get_urls()
+
+    def changelist_view(self, request, extra_context=None):
+        return super().changelist_view(
+            request,
+            {
+                **(extra_context or {}),
+                "can_review_ai_drafts": can_review(request.user),
+                "can_view_saved_evidence": can_view_evidence(request.user),
+            },
+        )
 
     def save_model(self, request, obj, form, change):
         if assignment(obj) != form.original_assignment:
